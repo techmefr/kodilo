@@ -49,7 +49,7 @@ test('whois lookup shows the notice, waits for the button and parses rdap', asyn
 	await expect(page.locator('#dw-result')).toContainText('client delete prohibited');
 	await expect(page.locator('#dw-result')).toContainText('elliott.ns.cloudflare.com');
 	await expect(page.locator('#dw-result')).toContainText('Signed');
-	await expect(page.locator('#dw-result .stat b').first()).toHaveText(/^\d+ years, \d+ months, \d+ days$/);
+	await expect(page.locator('#dw-result .stat b').first()).toHaveText(/^\d+ years?, \d+ months?, \d+ days?$/);
 	await page.getByRole('button', { name: 'Show raw JSON' }).click();
 	await expect(page.locator('.net-raw')).toContainText('"ldhName": "EXAMPLE.COM"');
 	expect(seen).toEqual(['https://rdap.org/domain/example.com']);
