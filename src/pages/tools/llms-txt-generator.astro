@@ -1,0 +1,140 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="llms-txt-generator"
+	title="llms.txt & AGENTS.md Generator"
+	description="Fill a short form and get an llms.txt that points language models to your docs, or an AGENTS.md that tells coding agents how to work in a repository."
+>
+	<div class="toolbar" id="lt-tool">
+		<div class="seg" id="lt-mode" aria-label="File">
+			<button type="button" data-value="llms" aria-pressed="true" translate="no">
+				llms.txt
+			</button>
+			<button type="button" data-value="agents" aria-pressed="false" translate="no">
+				AGENTS.md
+			</button>
+		</div>
+	</div>
+	<div class="fields">
+		<div class="field">
+			<label for="lt-name">Project name</label>
+			<input id="lt-name" spellcheck="false" value="kodilo" />
+		</div>
+		<div class="field">
+			<label for="lt-summary">One-line summary</label>
+			<textarea id="lt-summary" rows="2">Developer tools that run entirely in the browser, with no account and no tracking.</textarea>
+		</div>
+		<div class="field wide" data-mode="llms">
+			<label for="lt-docs">Main pages, one per line: Title | URL | note</label>
+			<textarea id="lt-docs" rows="4" spellcheck="false">All tools | https://techmefr.github.io/kodilo/ | Searchable list of every tool
+Contributing | https://github.com/techmefr/kodilo/blob/main/CONTRIBUTING.md | How to add a tool</textarea>
+		</div>
+		<div class="field wide" data-mode="llms">
+			<label for="lt-optional">Optional pages, one per line: Title | URL | note</label>
+			<textarea id="lt-optional" rows="2" spellcheck="false">Security policy | https://github.com/techmefr/kodilo/blob/main/SECURITY.md</textarea>
+		</div>
+		<div class="field" data-mode="agents" hidden>
+			<label for="lt-setup">Setup commands, one per line</label>
+			<textarea id="lt-setup" rows="3" spellcheck="false">nvm use
+npm ci
+npm run dev</textarea>
+		</div>
+		<div class="field" data-mode="agents" hidden>
+			<label for="lt-test">Checks to run before a pull request</label>
+			<textarea id="lt-test" rows="3" spellcheck="false">npm run lint
+npm run check
+npm test</textarea>
+		</div>
+		<div class="field wide" data-mode="agents" hidden>
+			<label for="lt-rules">Conventions, one per line</label>
+			<textarea id="lt-rules" rows="3">Write code, commits and docs in English.
+No code comments: names and small functions explain the code.
+Never upload user input.</textarea>
+		</div>
+	</div>
+	<section class="panel">
+		<div class="panel-head">
+			<span id="lt-file" translate="no">
+				llms.txt
+			</span>
+			<button class="btn" id="lt-copy">
+				Copy
+			</button>
+		</div>
+		<pre class="out" id="lt-out"></pre>
+	</section>
+</ToolShell>
+
+<script>
+	import { byId, copyButton, onPage, segmented } from '../../scripts/ui';
+
+	const lines = (id: string) =>
+		byId<HTMLTextAreaElement>(id)
+			.value.split('\n')
+			.map((line) => line.trim())
+			.filter(Boolean);
+
+	const links = (id: string) =>
+		lines(id).map((line) => {
+			const [title, url, note] = line.split('|').map((part) => part.trim());
+			return url ? `- [${title}](${url})${note ? `: ${note}` : ''}` : `- ${title}`;
+		});
+
+	const section = (title: string, items: string[]) => (items.length ? [`## ${title}`, '', ...items, ''] : []);
+
+	onPage('lt-tool', () => {
+		const out = byId('lt-out');
+		let mode = 'llms';
+
+		const render = () => {
+			const name = byId<HTMLInputElement>('lt-name').value.trim() || 'Project';
+			const summary = byId<HTMLTextAreaElement>('lt-summary').value.trim();
+			const text =
+				mode === 'llms'
+					? [`# ${name}`, '', ...(summary ? [`> ${summary}`, ''] : []), ...section('Docs', links('lt-docs')), ...section('Optional', links('lt-optional'))]
+					: [
+							`# ${name}`,
+							'',
+							...(summary ? [summary, ''] : []),
+							...section(
+								'Setup commands',
+								lines('lt-setup').map((c) => `- \`${c}\``),
+							),
+							...section(
+								'Before opening a pull request',
+								lines('lt-test').map((c) => `- \`${c}\``),
+							),
+							...section(
+								'Conventions',
+								lines('lt-rules').map((r) => `- ${r}`),
+							),
+						];
+			out.textContent = text.join('\n').trimEnd() + '\n';
+			byId('lt-file').textContent = mode === 'llms' ? 'llms.txt' : 'AGENTS.md';
+			document.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => (el.hidden = el.dataset.mode !== mode));
+		};
+
+		segmented(byId('lt-mode'), (value) => {
+			mode = value;
+			render();
+		});
+		byId('lt-tool')
+			.parentElement!.querySelectorAll('input, textarea')
+			.forEach((el) => el.addEventListener('input', render));
+		copyButton(byId('lt-copy'), () => out.textContent ?? '');
+		render();
+	});
+</script>
+
+<style>
+	.field > textarea {
+		font-family: var(--mono);
+		font-size: 14px;
+		resize: vertical;
+	}
+	.field[hidden] {
+		display: none;
+	}
+</style>

@@ -1,0 +1,98 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+import { MODELS, PRICES_CHECKED } from '../../scripts/llm';
+
+const cacheable = MODELS.filter((model) => model.cacheRead !== null);
+---
+
+<ToolShell
+	slug="prompt-cache-calculator"
+	title="Prompt Cache Calculator"
+	description="Work out what prompt caching saves for a repeated prefix: cost with and without the cache, and how many reads pay back one write."
+>
+	<div class="fields" id="pc-tool">
+		<div class="field">
+			<label for="pc-model">Model</label>
+			<select id="pc-model" translate="no">
+				{cacheable.map((model) => (
+					<option value={model.id} selected={model.id === 'claude-sonnet-5-5'}>
+						{model.name}
+					</option>
+				))}
+			</select>
+		</div>
+		<div class="field">
+			<label for="pc-prefix">Cached prefix tokens</label>
+			<input id="pc-prefix" inputmode="numeric" value="20000" />
+		</div>
+		<div class="field">
+			<label for="pc-fresh">Other input tokens per request</label>
+			<input id="pc-fresh" inputmode="numeric" value="500" />
+		</div>
+		<div class="field">
+			<label for="pc-out">Output tokens per request</label>
+			<input id="pc-out" inputmode="numeric" value="600" />
+		</div>
+		<div class="field">
+			<label for="pc-requests">Requests</label>
+			<input id="pc-requests" inputmode="numeric" value="1000" />
+		</div>
+		<div class="field">
+			<label for="pc-hit">Requests that hit the cache (%)</label>
+			<input id="pc-hit" inputmode="numeric" value="90" />
+			<span class="field-note">Every other request writes the prefix to the cache again.</span>
+		</div>
+	</div>
+	<div class="stats" id="pc-stats"></div>
+	<p class="pc-note">
+		Prices read on the official pages on <span translate="no">{PRICES_CHECKED}</span>, with the shortest cache lifetime each provider offers. Providers that
+		cache automatically bill no write surcharge, so the cache pays back from the first read.
+	</p>
+</ToolShell>
+
+<script>
+	import { MODELS, money, numberOf, requestCost } from '../../scripts/llm';
+	import { renderStats } from '../../scripts/tokenizer';
+	import { byId, onPage } from '../../scripts/ui';
+
+	onPage('pc-tool', () => {
+		const field = (id: string) => byId<HTMLInputElement>(id);
+		const select = byId<HTMLSelectElement>('pc-model');
+
+		const render = () => {
+			const model = MODELS.find((m) => m.id === select.value)!;
+			const prefix = numberOf(field('pc-prefix'));
+			const fresh = numberOf(field('pc-fresh'));
+			const output = numberOf(field('pc-out'));
+			const requests = numberOf(field('pc-requests'));
+			const hits = requests * (Math.min(100, numberOf(field('pc-hit'))) / 100);
+			const base = { freshInput: fresh, cachedInput: 0, writtenInput: 0, output, batch: false };
+			const without = requests * requestCost(model, { ...base, freshInput: fresh + prefix });
+			const cached = hits * requestCost(model, { ...base, cachedInput: prefix }) + (requests - hits) * requestCost(model, { ...base, writtenInput: prefix });
+			const read = model.cacheRead ?? model.input;
+			const write = model.cacheWrite ?? model.input;
+			const payback = write > model.input ? Math.ceil((write - model.input) / (model.input - read)) : 1;
+			renderStats(byId('pc-stats'), [
+				['Without cache', money(without)],
+				['With cache', money(cached)],
+				['Saved', money(without - cached)],
+				['Saved (%)', without ? `${(((without - cached) / without) * 100).toFixed(1)}%` : '0%'],
+				['Reads to pay back one write', payback],
+				['Cache read price per million tokens', money(read)],
+				['Cache write price per million tokens', money(write)],
+			]);
+		};
+
+		['pc-prefix', 'pc-fresh', 'pc-out', 'pc-requests', 'pc-hit'].forEach((id) => field(id).addEventListener('input', render));
+		select.addEventListener('change', render);
+		render();
+	});
+</script>
+
+<style>
+	.pc-note {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+</style>

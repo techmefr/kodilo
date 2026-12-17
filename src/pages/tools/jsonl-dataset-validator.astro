@@ -1,0 +1,143 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="jsonl-dataset-validator"
+	title="JSONL Dataset Validator"
+	description="Check a JSONL file line by line before a fine-tuning or batch job: valid JSON, message roles, duplicate ids and a token count."
+>
+	<section class="panel" id="jl-tool">
+		<div class="panel-head">JSONL</div>
+		<textarea id="jl-in" class="jl-input" spellcheck="false" aria-label="JSONL lines"></textarea>
+	</section>
+	<div class="stats" id="jl-stats"></div>
+	<section class="panel">
+		<div class="panel-head">Problems</div>
+		<ul class="jl-issues" id="jl-issues"></ul>
+	</section>
+</ToolShell>
+
+<script>
+	import { countTokens, renderStats, sequence } from '../../scripts/tokenizer';
+	import { byId, onPage } from '../../scripts/ui';
+
+	type Dict = Record<string, unknown>;
+
+	const SAMPLE = [
+		'{"messages":[{"role":"system","content":"You answer in one word."},{"role":"user","content":"Capital of France?"},{"role":"assistant","content":"Paris"}]}',
+		'{"messages":[{"role":"user","content":"Capital of Italy?"}]}',
+		'{"custom_id":"req-1","method":"POST","url":"/v1/chat/completions","body":{"model":"gpt-6-luna","messages":[{"role":"user","content":"Hi"}]}}',
+		'{"messages":[{"role":"user","content":"Capital of Spain?"},{"role":"assistant","content":"Madrid"}],}',
+	].join('\n');
+	const ROLES = new Set(['system', 'developer', 'user', 'assistant', 'tool']);
+	const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+	function messageIssues(messages: unknown, needsAnswer: boolean): string[] {
+		if (!Array.isArray(messages) || !messages.length) return ['The messages array is missing or empty.'];
+		const issues: string[] = [];
+		const items = messages.filter(isDict);
+		if (items.length !== messages.length) issues.push('A message is not an object.');
+		if (items.some((m) => !ROLES.has(String(m.role)))) issues.push('A message has an unknown role.');
+		if (items.some((m) => m.content === undefined && m.tool_calls === undefined)) issues.push('A message has neither content nor tool calls.');
+		if (!items.some((m) => m.role === 'user')) issues.push('There is no user message.');
+		if (needsAnswer && items.at(-1)?.role !== 'assistant') issues.push('A training example must end with an assistant message.');
+		return issues;
+	}
+
+	function lineIssues(line: string, ids: Set<string>): string[] {
+		let doc: unknown;
+		try {
+			doc = JSON.parse(line);
+		} catch {
+			return ['The line is not valid JSON.'];
+		}
+		if (!isDict(doc)) return ['The line must be a JSON object.'];
+		if ('custom_id' in doc || 'body' in doc) {
+			const issues: string[] = [];
+			if (typeof doc.custom_id !== 'string' || !doc.custom_id) issues.push('A batch request needs a custom_id string.');
+			else if (ids.has(doc.custom_id)) issues.push('The custom_id is used on an earlier line.');
+			else ids.add(doc.custom_id);
+			if (doc.method !== 'POST') issues.push('The method must be POST.');
+			if (typeof doc.url !== 'string' || !doc.url.startsWith('/v1/')) issues.push('The url must start with /v1/.');
+			if (!isDict(doc.body)) issues.push('The body must be a JSON object.');
+			else if ('messages' in doc.body) issues.push(...messageIssues(doc.body.messages, false));
+			return issues;
+		}
+		return messageIssues(doc.messages, true);
+	}
+
+	onPage('jl-tool', () => {
+		const input = byId<HTMLTextAreaElement>('jl-in');
+		const next = sequence();
+		if (!input.value) input.value = SAMPLE;
+
+		const render = async () => {
+			const current = next();
+			const lines = input.value.split('\n').map((text, i) => ({ text: text.trim(), number: i + 1 }));
+			const filled = lines.filter((line) => line.text);
+			const ids = new Set<string>();
+			const problems = filled.flatMap((line) => lineIssues(line.text, ids).map((message) => ({ number: line.number, message })));
+			const tokens = await countTokens(input.value);
+			if (!current()) return;
+			const invalid = new Set(problems.map((p) => p.number)).size;
+			renderStats(byId('jl-stats'), [
+				['Lines', filled.length],
+				['Valid lines', filled.length - invalid],
+				['Lines with problems', invalid],
+				['Tokens', tokens],
+			]);
+			const list = byId('jl-issues');
+			list.replaceChildren(
+				...problems.slice(0, 200).map((problem) => {
+					const li = document.createElement('li');
+					li.innerHTML = '<code></code><span></span>';
+					li.querySelector('code')!.textContent = `L${problem.number}`;
+					li.querySelector('span')!.textContent = problem.message;
+					return li;
+				}),
+			);
+			if (!problems.length) {
+				const li = document.createElement('li');
+				li.className = 'ok';
+				li.textContent = 'Every line is valid.';
+				list.append(li);
+			}
+		};
+
+		input.addEventListener('input', render);
+		render();
+	});
+</script>
+
+<style>
+	.jl-input {
+		min-height: 200px !important;
+		white-space: pre !important;
+		overflow-x: auto;
+	}
+	.jl-issues {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.jl-issues :global(li) {
+		display: flex;
+		gap: 12px;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--border);
+		font-size: 14px;
+	}
+	.jl-issues :global(li:last-child) {
+		border-bottom: 0;
+	}
+	.jl-issues :global(li.ok) {
+		color: var(--ok);
+	}
+	.jl-issues :global(code) {
+		font-family: var(--mono);
+		font-size: 13px;
+		color: var(--warn);
+		min-width: 44px;
+	}
+</style>

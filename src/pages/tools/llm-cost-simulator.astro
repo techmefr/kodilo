@@ -1,0 +1,186 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+import { PRICE_SOURCES, PRICES_CHECKED } from '../../scripts/llm';
+---
+
+<ToolShell
+	slug="llm-cost-simulator"
+	title="LLM Cost Simulator"
+	description="Compare what one workload costs on 20 models, with reasoning effort, cached input and batch pricing, per request and per month."
+>
+	<div class="fields" id="cost-tool">
+		<div class="field">
+			<label for="cost-in">Input tokens per request</label>
+			<input id="cost-in" inputmode="numeric" value="12000" />
+		</div>
+		<div class="field">
+			<label for="cost-out">Output tokens per request</label>
+			<input id="cost-out" inputmode="numeric" value="800" />
+		</div>
+		<div class="field">
+			<label for="cost-requests">Requests per month</label>
+			<input id="cost-requests" inputmode="numeric" value="50000" />
+		</div>
+		<div class="field">
+			<label for="cost-cached">Input read from cache (%)</label>
+			<input id="cost-cached" inputmode="numeric" value="0" />
+		</div>
+		<div class="field">
+			<label for="cost-reasoning">Reasoning tokens per request</label>
+			<input id="cost-reasoning" inputmode="numeric" value="1600" />
+			<span class="field-note">Billed as output tokens. The effort presets are starting points: measure your own traffic.</span>
+		</div>
+	</div>
+	<div class="toolbar cost-bar">
+		<div class="seg" id="cost-effort" aria-label="Reasoning effort">
+			<button type="button" data-value="0" aria-pressed="false">
+				Off
+			</button>
+			<button type="button" data-value="0.5" aria-pressed="false">
+				Low
+			</button>
+			<button type="button" data-value="2" aria-pressed="true">
+				Medium
+			</button>
+			<button type="button" data-value="5" aria-pressed="false">
+				High
+			</button>
+		</div>
+		<label class="check">
+			<input type="checkbox" id="cost-batch" /> Batch pricing
+		</label>
+	</div>
+	<section class="panel">
+		<div class="panel-head">Cost per model, cheapest first</div>
+		<div class="cost-scroll">
+			<table class="cost-table">
+				<thead>
+					<tr>
+						<th scope="col">Model</th>
+						<th scope="col">Per request</th>
+						<th scope="col">Per month</th>
+						<th scope="col">Share of the most expensive</th>
+					</tr>
+				</thead>
+				<tbody id="cost-rows"></tbody>
+			</table>
+		</div>
+	</section>
+	<p class="cost-note">
+		List prices in US dollars per million tokens, read on the official pages on <span translate="no">{PRICES_CHECKED}</span>. Long-context surcharges, regional
+		endpoints and off-peak discounts are not applied. Sources:
+		{PRICE_SOURCES.map(([provider, url], i) => (
+			<>
+				{i ? ', ' : ' '}
+				<a href={url} rel="noopener" translate="no">
+					{provider}
+				</a>
+			</>
+		))}
+		.
+	</p>
+</ToolShell>
+
+<script>
+	import { MODELS, money, numberOf, requestCost } from '../../scripts/llm';
+	import { byId, onPage, segmented } from '../../scripts/ui';
+
+	onPage('cost-tool', () => {
+		const field = (id: string) => byId<HTMLInputElement>(id);
+		const batch = field('cost-batch');
+
+		const render = () => {
+			const input = numberOf(field('cost-in'));
+			const cached = Math.min(100, numberOf(field('cost-cached'))) / 100;
+			const usage = {
+				freshInput: input * (1 - cached),
+				cachedInput: input * cached,
+				writtenInput: 0,
+				output: numberOf(field('cost-out')) + numberOf(field('cost-reasoning')),
+				batch: batch.checked,
+			};
+			const requests = numberOf(field('cost-requests'));
+			const rows = MODELS.map((model) => ({ model, cost: requestCost(model, usage) })).sort((a, b) => a.cost - b.cost);
+			const top = Math.max(...rows.map((row) => row.cost), Number.MIN_VALUE);
+			byId('cost-rows').replaceChildren(
+				...rows.map(({ model, cost }) => {
+					const tr = document.createElement('tr');
+					tr.innerHTML =
+						'<th scope="row" translate="no"><b></b><small></small></th><td translate="no"></td><td translate="no"></td><td><span class="cost-bar-fill"></span></td>';
+					tr.querySelector('b')!.textContent = model.name;
+					tr.querySelector('small')!.textContent = model.provider;
+					const cells = tr.querySelectorAll('td');
+					cells[0].textContent = money(cost);
+					cells[1].textContent = money(cost * requests);
+					tr.querySelector<HTMLElement>('.cost-bar-fill')!.style.width = `${Math.max(1, (cost / top) * 100)}%`;
+					cells[2].setAttribute('aria-label', `${Math.round((cost / top) * 100)}%`);
+					return tr;
+				}),
+			);
+		};
+
+		segmented(byId('cost-effort'), (value) => {
+			field('cost-reasoning').value = String(Math.round(numberOf(field('cost-out')) * Number(value)));
+			render();
+		});
+		['cost-in', 'cost-out', 'cost-requests', 'cost-cached', 'cost-reasoning'].forEach((id) => field(id).addEventListener('input', render));
+		batch.addEventListener('change', render);
+		render();
+	});
+</script>
+
+<style>
+	.cost-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 14px;
+	}
+	.cost-scroll {
+		overflow-x: auto;
+	}
+	.cost-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 14px;
+	}
+	.cost-table :global(th),
+	.cost-table :global(td) {
+		padding: 9px 14px;
+		text-align: left;
+		border-bottom: 1px solid var(--border);
+		white-space: nowrap;
+	}
+	.cost-table thead th {
+		font-size: 12px;
+		color: var(--ink-soft);
+	}
+	.cost-table :global(tbody th) {
+		font-weight: 600;
+	}
+	.cost-table :global(small) {
+		display: block;
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--ink-soft);
+	}
+	.cost-table :global(td) {
+		font-family: var(--mono);
+		font-variant-numeric: tabular-nums;
+	}
+	.cost-table :global(td:last-child) {
+		width: 30%;
+		min-width: 90px;
+	}
+	.cost-table :global(.cost-bar-fill) {
+		display: block;
+		height: 8px;
+		border-radius: 999px;
+		background: var(--accent-strong);
+	}
+	.cost-note {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+</style>

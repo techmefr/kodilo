@@ -1,0 +1,134 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="text-chunker"
+	title="Text Chunker"
+	description="Split a document into overlapping chunks for retrieval or embeddings, sized in tokens, words or characters, and copy them as JSON."
+>
+	<section class="panel" id="chunk-tool">
+		<div class="panel-head">Text</div>
+		<textarea
+			id="chunk-in"
+			class="chunk-input"
+			aria-label="Text to split"
+		>Retrieval works on passages, not on whole documents. A long page is cut into chunks, each chunk is embedded, and the closest chunks are sent to the model with the question.
+
+Chunks that are too small lose their context. Chunks that are too large dilute the answer and cost more tokens. An overlap between neighbours keeps a sentence that straddles a boundary readable on both sides.
+
+Start with a few hundred tokens and a ten percent overlap, then measure retrieval quality on real questions before tuning further.</textarea>
+	</section>
+	<div class="toolbar chunk-bar">
+		<div class="seg" id="chunk-unit" aria-label="Unit">
+			<button type="button" data-value="tokens" aria-pressed="true">
+				Tokens
+			</button>
+			<button type="button" data-value="words" aria-pressed="false">
+				Words
+			</button>
+			<button type="button" data-value="characters" aria-pressed="false">
+				Characters
+			</button>
+		</div>
+		<label class="check" for="chunk-size">
+			Chunk size <input class="num" id="chunk-size" type="number" min="1" value="40" />
+		</label>
+		<label class="check" for="chunk-overlap">
+			Overlap <input class="num" id="chunk-overlap" type="number" min="0" value="8" />
+		</label>
+		<button class="btn" id="chunk-copy">
+			Copy as JSON
+		</button>
+	</div>
+	<div class="stats" id="chunk-stats"></div>
+	<ol class="chunk-list" id="chunk-list" translate="no"></ol>
+</ToolShell>
+
+<script>
+	import { decodeTokens, encodeText, renderStats, sequence } from '../../scripts/tokenizer';
+	import { byId, copyButton, onPage, segmented } from '../../scripts/ui';
+
+	function windows<T>(items: T[], size: number, overlap: number): T[][] {
+		const step = Math.max(1, size - overlap);
+		const out: T[][] = [];
+		for (let start = 0; start < items.length; start += step) {
+			out.push(items.slice(start, start + size));
+			if (start + size >= items.length) break;
+		}
+		return out;
+	}
+
+	async function split(text: string, unit: string, size: number, overlap: number): Promise<string[]> {
+		if (unit === 'tokens') return Promise.all(windows(await encodeText(text), size, overlap).map(decodeTokens));
+		if (unit === 'words') return windows(text.split(/\s+/).filter(Boolean), size, overlap).map((words) => words.join(' '));
+		return windows(Array.from(text), size, overlap).map((chars) => chars.join(''));
+	}
+
+	onPage('chunk-tool', () => {
+		const input = byId<HTMLTextAreaElement>('chunk-in');
+		const size = byId<HTMLInputElement>('chunk-size');
+		const overlap = byId<HTMLInputElement>('chunk-overlap');
+		const next = sequence();
+		let unit = 'tokens';
+		let chunks: string[] = [];
+
+		const render = async () => {
+			const current = next();
+			const length = Math.max(1, Math.floor(Number(size.value)) || 1);
+			const shared = Math.min(length - 1, Math.max(0, Math.floor(Number(overlap.value)) || 0));
+			const result = input.value.trim() ? await split(input.value, unit, length, shared) : [];
+			if (!current()) return;
+			chunks = result;
+			renderStats(byId('chunk-stats'), [
+				['Chunks', chunks.length],
+				['Longest chunk (characters)', Math.max(0, ...chunks.map((c) => c.length))],
+				['Characters in total', chunks.reduce((n, c) => n + c.length, 0)],
+			]);
+			byId('chunk-list').replaceChildren(
+				...chunks.slice(0, 300).map((chunk) => {
+					const li = document.createElement('li');
+					li.textContent = chunk;
+					return li;
+				}),
+			);
+		};
+
+		segmented(byId('chunk-unit'), (value) => {
+			unit = value;
+			render();
+		});
+		[input, size, overlap].forEach((el) => el.addEventListener('input', render));
+		copyButton(byId('chunk-copy'), () => JSON.stringify(chunks, null, 2));
+		render();
+	});
+</script>
+
+<style>
+	.chunk-input {
+		min-height: 180px !important;
+		font-family: var(--sans) !important;
+		font-size: 15px !important;
+	}
+	.chunk-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+	}
+	.chunk-list {
+		margin: 0;
+		padding: 0 0 0 30px;
+		display: grid;
+		gap: 8px;
+		font-size: 14px;
+	}
+	.chunk-list :global(li) {
+		padding: 10px 14px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+</style>

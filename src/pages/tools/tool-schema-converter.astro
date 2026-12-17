@@ -1,0 +1,148 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="tool-schema-converter"
+	title="Tool Schema Converter"
+	description="Convert function-calling tool definitions between OpenAI, Anthropic, Gemini and MCP, and catch the mistakes that make a model misuse a tool."
+>
+	<div class="toolbar" id="ts-tool">
+		<div class="seg" id="ts-target" aria-label="Target format">
+			<button type="button" data-value="openai" aria-pressed="false" translate="no">
+				OpenAI Chat
+			</button>
+			<button type="button" data-value="responses" aria-pressed="false" translate="no">
+				OpenAI Responses
+			</button>
+			<button type="button" data-value="anthropic" aria-pressed="true" translate="no">
+				Anthropic
+			</button>
+			<button type="button" data-value="gemini" aria-pressed="false" translate="no">
+				Gemini
+			</button>
+			<button type="button" data-value="mcp" aria-pressed="false" translate="no">
+				MCP
+			</button>
+		</div>
+	</div>
+	<div class="grid-2">
+		<section class="panel">
+			<div class="panel-head">Input</div>
+			<textarea id="ts-in" spellcheck="false" aria-label="Tool definitions as JSON"></textarea>
+		</section>
+		<section class="panel">
+			<div class="panel-head">
+				<span>Output</span>
+				<button class="btn" id="ts-copy">
+					Copy
+				</button>
+			</div>
+			<pre class="out" id="ts-out"></pre>
+		</section>
+	</div>
+	<div class="error" id="ts-error" hidden></div>
+	<section class="panel">
+		<div class="panel-head">Checks</div>
+		<ul class="ts-issues" id="ts-issues"></ul>
+	</section>
+</ToolShell>
+
+<script>
+	import { parseTools, renderTools, toolIssues, type ToolFormat } from '../../scripts/llm-formats';
+	import { byId, copyButton, onPage, segmented } from '../../scripts/ui';
+
+	const SAMPLE = [
+		{
+			type: 'function',
+			function: {
+				name: 'get_weather',
+				description: 'Get the current weather for a city.',
+				parameters: {
+					type: 'object',
+					properties: {
+						city: { type: 'string', description: 'City name, for example Lyon' },
+						unit: { type: 'string', enum: ['celsius', 'fahrenheit'] },
+					},
+					required: ['city'],
+				},
+			},
+		},
+	];
+
+	onPage('ts-tool', () => {
+		const input = byId<HTMLTextAreaElement>('ts-in');
+		const out = byId('ts-out');
+		const issues = byId('ts-issues');
+		let target: ToolFormat = 'anthropic';
+		if (!input.value) input.value = JSON.stringify(SAMPLE, null, 2);
+
+		const row = (name: string, message: string, ok: boolean) => {
+			const li = document.createElement('li');
+			li.className = ok ? 'ok' : '';
+			li.innerHTML = '<code></code><span></span>';
+			li.querySelector('code')!.textContent = name || '?';
+			li.querySelector('span')!.textContent = message;
+			return li;
+		};
+
+		const render = () => {
+			const error = byId('ts-error');
+			try {
+				const tools = parseTools(JSON.parse(input.value));
+				out.textContent = JSON.stringify(renderTools(tools, target), null, 2);
+				issues.replaceChildren(
+					...tools.flatMap((tool) => {
+						const found = toolIssues(tool);
+						return found.length ? found.map((message) => row(tool.name, message, false)) : [row(tool.name, 'No problem found.', true)];
+					}),
+				);
+				error.hidden = true;
+			} catch (e) {
+				out.textContent = '';
+				issues.replaceChildren();
+				error.textContent = e instanceof SyntaxError ? 'The input is not valid JSON.' : (e as Error).message;
+				error.hidden = false;
+			}
+		};
+
+		segmented(byId('ts-target'), (value) => {
+			target = value as ToolFormat;
+			render();
+		});
+		input.addEventListener('input', render);
+		copyButton(byId('ts-copy'), () => out.textContent ?? '');
+		render();
+	});
+</script>
+
+<style>
+	#ts-target {
+		flex-wrap: wrap;
+	}
+	.ts-issues {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.ts-issues :global(li) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 12px;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--border);
+		font-size: 14px;
+		color: var(--warn);
+	}
+	.ts-issues :global(li.ok) {
+		color: var(--ok);
+	}
+	.ts-issues :global(li:last-child) {
+		border-bottom: 0;
+	}
+	.ts-issues :global(code) {
+		font-family: var(--mono);
+		font-size: 13px;
+		color: var(--ink);
+	}
+</style>

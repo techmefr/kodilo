@@ -1959,6 +1959,100 @@ export const categories: Category[] = [
 			},
 		],
 	},
+	{
+		name: 'AI & LLM',
+		icon: 'bot',
+		blurb: 'Tokens, costs, prompts and API formats',
+		tools: [
+			{
+				slug: 'token-counter',
+				icon: 'hash',
+				built: true,
+				name: 'Token Counter',
+				description: 'Count the tokens of a prompt with the o200k_base encoding of recent OpenAI models and see where each token starts and ends.',
+			},
+			{
+				slug: 'llm-cost-simulator',
+				icon: 'banknote',
+				built: true,
+				name: 'LLM Cost Simulator',
+				description: 'Compare what one workload costs on 20 models, with reasoning effort, cached input and batch pricing, per request and per month.',
+			},
+			{
+				slug: 'context-window-checker',
+				icon: 'gauge',
+				built: true,
+				name: 'Context Window Checker',
+				description: "Paste a prompt or type a token count and see how much of each model's context window it fills once the reply is reserved.",
+			},
+			{
+				slug: 'prompt-cache-calculator',
+				icon: 'database',
+				built: true,
+				name: 'Prompt Cache Calculator',
+				description: 'Work out what prompt caching saves for a repeated prefix: cost with and without the cache, and how many reads pay back one write.',
+			},
+			{
+				slug: 'prompt-template-tester',
+				icon: 'file-code',
+				built: true,
+				name: 'Prompt Template Tester',
+				description: 'Write a prompt with {{variables}}, fill them in and read the final prompt with its token count and the variables you forgot.',
+			},
+			{
+				slug: 'chat-messages-converter',
+				icon: 'arrow-left-right',
+				built: true,
+				name: 'Chat Messages Converter',
+				description: 'Convert a chat request body between the OpenAI, Anthropic and Gemini message formats, with the system prompt moved to the right place.',
+			},
+			{
+				slug: 'tool-schema-converter',
+				icon: 'braces',
+				built: true,
+				name: 'Tool Schema Converter',
+				description:
+					'Convert function-calling tool definitions between OpenAI, Anthropic, Gemini and MCP, and catch the mistakes that make a model misuse a tool.',
+			},
+			{
+				slug: 'sse-stream-parser',
+				icon: 'activity',
+				built: true,
+				name: 'LLM Stream Parser',
+				description:
+					'Paste a raw streaming response from OpenAI, Anthropic or Gemini and read the assembled text, the reasoning, the stop reason and the token usage.',
+			},
+			{
+				slug: 'jsonl-dataset-validator',
+				icon: 'file-check',
+				built: true,
+				name: 'JSONL Dataset Validator',
+				description: 'Check a JSONL file line by line before a fine-tuning or batch job: valid JSON, message roles, duplicate ids and a token count.',
+			},
+			{
+				slug: 'text-chunker',
+				icon: 'columns-3',
+				built: true,
+				name: 'Text Chunker',
+				description: 'Split a document into overlapping chunks for retrieval or embeddings, sized in tokens, words or characters, and copy them as JSON.',
+			},
+			{
+				slug: 'embedding-similarity',
+				icon: 'chart-bar',
+				built: true,
+				name: 'Embedding Similarity',
+				description: 'Paste two embedding vectors and get cosine similarity, dot product, Euclidean and Manhattan distance, with the norm of each vector.',
+			},
+			{
+				slug: 'llms-txt-generator',
+				icon: 'file-text',
+				built: true,
+				name: 'llms.txt & AGENTS.md Generator',
+				description:
+					'Fill a short form and get an llms.txt that points language models to your docs, or an AGENTS.md that tells coding agents how to work in a repository.',
+			},
+		],
+	},
 ];
 
 export const allTools: Tool[] = categories.flatMap((c) => c.tools);

@@ -1,0 +1,77 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="embedding-similarity"
+	title="Embedding Similarity"
+	description="Paste two embedding vectors and get cosine similarity, dot product, Euclidean and Manhattan distance, with the norm of each vector."
+>
+	<div class="grid-2" id="emb-tool">
+		<section class="panel">
+			<div class="panel-head">Vector A</div>
+			<textarea id="emb-a" spellcheck="false" aria-label="Vector A">[0.12, -0.48, 0.33, 0.91, -0.05, 0.27]</textarea>
+		</section>
+		<section class="panel">
+			<div class="panel-head">Vector B</div>
+			<textarea id="emb-b" spellcheck="false" aria-label="Vector B">[0.10, -0.52, 0.29, 0.88, 0.02, 0.31]</textarea>
+		</section>
+	</div>
+	<div class="error" id="emb-error" hidden></div>
+	<div class="stats" id="emb-stats"></div>
+	<p class="emb-note">
+		Accepts a JSON array, an API response that contains one, or numbers separated by commas, spaces or new lines. Cosine similarity ignores the length of the
+		vectors, so it equals the dot product when both are normalised.
+	</p>
+</ToolShell>
+
+<script>
+	import { renderStats } from '../../scripts/tokenizer';
+	import { byId, onPage } from '../../scripts/ui';
+
+	const numbers = (text: string) => (text.match(/-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/gi) ?? []).map(Number);
+	const norm = (v: number[]) => Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
+	const fixed = (value: number) => (Number.isFinite(value) ? value.toFixed(6).replace(/\.?0+$/, '') || '0' : '—');
+
+	onPage('emb-tool', () => {
+		const a = byId<HTMLTextAreaElement>('emb-a');
+		const b = byId<HTMLTextAreaElement>('emb-b');
+
+		const render = () => {
+			const va = numbers(a.value);
+			const vb = numbers(b.value);
+			const error = byId('emb-error');
+			const mismatch = va.length !== vb.length;
+			error.hidden = !mismatch && va.length > 0;
+			error.textContent = mismatch ? 'The two vectors must have the same number of dimensions.' : 'Paste two vectors to compare them.';
+			if (!error.hidden) {
+				renderStats(byId('emb-stats'), [
+					['Dimensions of A', va.length],
+					['Dimensions of B', vb.length],
+				]);
+				return;
+			}
+			const dot = va.reduce((sum, x, i) => sum + x * vb[i], 0);
+			renderStats(byId('emb-stats'), [
+				['Cosine similarity', fixed(dot / (norm(va) * norm(vb)))],
+				['Dot product', fixed(dot)],
+				['Euclidean distance', fixed(norm(va.map((x, i) => x - vb[i])))],
+				['Manhattan distance', fixed(va.reduce((sum, x, i) => sum + Math.abs(x - vb[i]), 0))],
+				['Dimensions', va.length],
+				['Norm of A', fixed(norm(va))],
+				['Norm of B', fixed(norm(vb))],
+			]);
+		};
+
+		[a, b].forEach((el) => el.addEventListener('input', render));
+		render();
+	});
+</script>
+
+<style>
+	.emb-note {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+</style>
