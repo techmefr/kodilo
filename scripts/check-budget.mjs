@@ -6,6 +6,7 @@ const rules = [
 	{ match: /^_astro\/pdf\.worker/, max: 1400 * KB },
 	{ match: /^_astro\/elk-/, max: 1500 * KB },
 	{ match: /^_astro\/typescript\./, max: 950 * KB },
+	{ match: /^_astro\/o200k_base\./, max: 2200 * KB },
 	{ match: /^_astro\/.*\.m?js$/, max: 700 * KB },
 	{ match: /^_astro\/.*\.css$/, max: 60 * KB },
 	{ match: /^oui\/.*\.json$/, max: 200 * KB },

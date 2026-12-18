@@ -1,0 +1,92 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="sse-stream-parser"
+	title="LLM Stream Parser"
+	description="Paste a raw streaming response from OpenAI, Anthropic or Gemini and read the assembled text, the reasoning, the stop reason and the token usage."
+>
+	<section class="panel" id="sse-tool">
+		<div class="panel-head">Raw stream</div>
+		<textarea id="sse-in" class="sse-input" spellcheck="false" aria-label="Raw server-sent events"></textarea>
+	</section>
+	<div class="stats" id="sse-stats"></div>
+	<section class="panel">
+		<div class="panel-head">
+			<span>Assembled text</span>
+			<button class="btn" id="sse-copy">
+				Copy
+			</button>
+		</div>
+		<pre class="out sse-out" id="sse-out"></pre>
+	</section>
+	<section class="panel" id="sse-thinking-panel" hidden>
+		<div class="panel-head">Reasoning</div>
+		<pre class="out sse-out" id="sse-thinking"></pre>
+	</section>
+</ToolShell>
+
+<script>
+	import { parseSse, summariseSse } from '../../scripts/sse';
+	import { renderStats } from '../../scripts/tokenizer';
+	import { byId, copyButton, onPage } from '../../scripts/ui';
+
+	const SAMPLE = [
+		'event: message_start',
+		'data: {"type":"message_start","message":{"id":"msg_01","role":"assistant","usage":{"input_tokens":25,"output_tokens":1}}}',
+		'',
+		'event: content_block_delta',
+		'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}',
+		'',
+		'event: content_block_delta',
+		'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":", world!"}}',
+		'',
+		'event: message_delta',
+		'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":12}}',
+		'',
+		'event: message_stop',
+		'data: {"type":"message_stop"}',
+	].join('\n');
+
+	onPage('sse-tool', () => {
+		const input = byId<HTMLTextAreaElement>('sse-in');
+		const out = byId('sse-out');
+		if (!input.value) input.value = SAMPLE;
+
+		const render = () => {
+			const summary = summariseSse(parseSse(input.value));
+			out.textContent = summary.text;
+			byId('sse-thinking').textContent = summary.thinking;
+			byId('sse-thinking-panel').hidden = !summary.thinking;
+			renderStats(byId('sse-stats'), [
+				['Format', summary.provider || '—'],
+				['Events', summary.events],
+				['Unreadable events', summary.invalid],
+				['Stop reason', summary.finish || '—'],
+				['Input tokens', summary.inputTokens ?? '—'],
+				['Output tokens', summary.outputTokens ?? '—'],
+			]);
+		};
+
+		input.addEventListener('input', render);
+		copyButton(byId('sse-copy'), () => out.textContent ?? '');
+		render();
+	});
+</script>
+
+<style>
+	.sse-input {
+		min-height: 220px !important;
+		white-space: pre !important;
+		overflow-x: auto;
+	}
+	.sse-out {
+		min-height: auto !important;
+		white-space: pre-wrap !important;
+	}
+	.stat :global(b) {
+		font-size: 17px;
+		overflow-wrap: anywhere;
+	}
+</style>

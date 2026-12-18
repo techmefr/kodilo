@@ -35,7 +35,7 @@ The landing lives in `src/components/landing/`, its styles in `src/styles/landin
 
 ## What's in here
 
-**257 tools** in 18 categories. No sign-up, no account, no tracking: every tool runs entirely in your browser.
+**269 tools** in 19 categories. No sign-up, no account, no tracking: every tool runs entirely in your browser.
 
 - Find any tool from the sidebar mega menu or the ⌘K / Ctrl K search. Ideas for new ones are welcome as issues.
 
@@ -349,6 +349,21 @@ The landing lives in `src/components/landing/`, its styles in `src/styles/landin
 - [Glassmorphism Generator](https://techmefr.github.io/kodilo/tools/glassmorphism-generator/) — Frosted glass cards with backdrop blur, tint and border.
 - [Neumorphism Generator](https://techmefr.github.io/kodilo/tools/neumorphism-generator/) — Soft UI shapes with paired light and dark shadows.
 - [SVG Path Editor](https://techmefr.github.io/kodilo/tools/svg-path-editor/) — Edit path data visually, convert absolute and relative, round and minify.
+
+### AI & LLM (12)
+
+- [Token Counter](https://techmefr.github.io/kodilo/tools/token-counter/) — Count the tokens of a prompt with the o200k_base encoding of recent OpenAI models and see where each token starts and ends.
+- [LLM Cost Simulator](https://techmefr.github.io/kodilo/tools/llm-cost-simulator/) — Compare what one workload costs on 20 models, with reasoning effort, cached input and batch pricing, per request and per month.
+- [Context Window Checker](https://techmefr.github.io/kodilo/tools/context-window-checker/) — Paste a prompt or type a token count and see how much of each model's context window it fills once the reply is reserved.
+- [Prompt Cache Calculator](https://techmefr.github.io/kodilo/tools/prompt-cache-calculator/) — Work out what prompt caching saves for a repeated prefix: cost with and without the cache, and how many reads pay back one write.
+- [Prompt Template Tester](https://techmefr.github.io/kodilo/tools/prompt-template-tester/) — Write a prompt with {{variables}}, fill them in and read the final prompt with its token count and the variables you forgot.
+- [Chat Messages Converter](https://techmefr.github.io/kodilo/tools/chat-messages-converter/) — Convert a chat request body between the OpenAI, Anthropic and Gemini message formats, with the system prompt moved to the right place.
+- [Tool Schema Converter](https://techmefr.github.io/kodilo/tools/tool-schema-converter/) — Convert function-calling tool definitions between OpenAI, Anthropic, Gemini and MCP, and catch the mistakes that make a model misuse a tool.
+- [LLM Stream Parser](https://techmefr.github.io/kodilo/tools/sse-stream-parser/) — Paste a raw streaming response from OpenAI, Anthropic or Gemini and read the assembled text, the reasoning, the stop reason and the token usage.
+- [JSONL Dataset Validator](https://techmefr.github.io/kodilo/tools/jsonl-dataset-validator/) — Check a JSONL file line by line before a fine-tuning or batch job: valid JSON, message roles, duplicate ids and a token count.
+- [Text Chunker](https://techmefr.github.io/kodilo/tools/text-chunker/) — Split a document into overlapping chunks for retrieval or embeddings, sized in tokens, words or characters, and copy them as JSON.
+- [Embedding Similarity](https://techmefr.github.io/kodilo/tools/embedding-similarity/) — Paste two embedding vectors and get cosine similarity, dot product, Euclidean and Manhattan distance, with the norm of each vector.
+- [llms.txt & AGENTS.md Generator](https://techmefr.github.io/kodilo/tools/llms-txt-generator/) — Fill a short form and get an llms.txt that points language models to your docs, or an AGENTS.md that tells coding agents how to work in a repository.
 
 Inspired partly by [it-tools](https://github.com/CorentinTh/it-tools), [devbench.site](https://devbench.site/),
 [OpenFormatter](https://openformatter.com/tools) and [CyberChef](https://github.com/gchq/CyberChef).

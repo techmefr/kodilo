@@ -1,0 +1,106 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="chat-messages-converter"
+	title="Chat Messages Converter"
+	description="Convert a chat request body between the OpenAI, Anthropic and Gemini message formats, with the system prompt moved to the right place."
+>
+	<div class="toolbar" id="chat-tool">
+		<div class="seg" id="chat-target" aria-label="Target format">
+			<button type="button" data-value="openai" aria-pressed="false" translate="no">
+				OpenAI
+			</button>
+			<button type="button" data-value="anthropic" aria-pressed="true" translate="no">
+				Anthropic
+			</button>
+			<button type="button" data-value="gemini" aria-pressed="false" translate="no">
+				Gemini
+			</button>
+		</div>
+	</div>
+	<div class="grid-2">
+		<section class="panel">
+			<div class="panel-head">
+				<span>Input</span>
+				<span class="chat-detected" id="chat-detected" translate="no"></span>
+			</div>
+			<textarea id="chat-in" spellcheck="false" aria-label="Chat messages as JSON"></textarea>
+		</section>
+		<section class="panel">
+			<div class="panel-head">
+				<span>Output</span>
+				<button class="btn" id="chat-copy">
+					Copy
+				</button>
+			</div>
+			<pre class="out" id="chat-out"></pre>
+		</section>
+	</div>
+	<div class="error" id="chat-error" hidden></div>
+	<p class="chat-note" id="chat-note" hidden>
+		Some parts were left out: images, files, tool calls and tool results are not converted.
+	</p>
+</ToolShell>
+
+<script>
+	import { detectChatFormat, parseChat, renderChat, type ChatFormat } from '../../scripts/llm-formats';
+	import { byId, copyButton, onPage, segmented } from '../../scripts/ui';
+
+	const SAMPLE = {
+		model: 'gpt-6.1-terra',
+		messages: [
+			{ role: 'system', content: 'You are a concise release-notes writer.' },
+			{ role: 'user', content: 'Summarise: fixed the login redirect, added CSV export.' },
+			{ role: 'assistant', content: '- Fixed the login redirect\n- Added CSV export' },
+			{ role: 'user', content: [{ type: 'text', text: 'Now write it as one sentence.' }] },
+		],
+	};
+	const NAMES: Record<ChatFormat, string> = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini' };
+
+	onPage('chat-tool', () => {
+		const input = byId<HTMLTextAreaElement>('chat-in');
+		const out = byId('chat-out');
+		let target: ChatFormat = 'anthropic';
+		if (!input.value) input.value = JSON.stringify(SAMPLE, null, 2);
+
+		const render = () => {
+			const error = byId('chat-error');
+			try {
+				const doc = JSON.parse(input.value);
+				const chat = parseChat(doc);
+				out.textContent = JSON.stringify(renderChat(chat, target), null, 2);
+				byId('chat-detected').textContent = NAMES[detectChatFormat(doc)!];
+				byId('chat-note').hidden = chat.skipped === 0;
+				error.hidden = true;
+			} catch (e) {
+				out.textContent = '';
+				byId('chat-detected').textContent = '';
+				byId('chat-note').hidden = true;
+				error.textContent = e instanceof SyntaxError ? 'The input is not valid JSON.' : (e as Error).message;
+				error.hidden = false;
+			}
+		};
+
+		segmented(byId('chat-target'), (value) => {
+			target = value as ChatFormat;
+			render();
+		});
+		input.addEventListener('input', render);
+		copyButton(byId('chat-copy'), () => out.textContent ?? '');
+		render();
+	});
+</script>
+
+<style>
+	.chat-detected {
+		font-size: 12px;
+		color: var(--ink-soft);
+	}
+	.chat-note {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+</style>

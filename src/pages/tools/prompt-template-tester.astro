@@ -1,0 +1,107 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="prompt-template-tester"
+	title="Prompt Template Tester"
+	description="Write a prompt with {{variables}}, fill them in and read the final prompt with its token count and the variables you forgot."
+>
+	<section class="panel" id="pt-tool">
+		<div class="panel-head">Template</div>
+		<textarea id="pt-in" class="pt-input" spellcheck="false" aria-label="Prompt template"></textarea>
+	</section>
+	<div class="fields" id="pt-vars"></div>
+	<div class="stats" id="pt-stats"></div>
+	<section class="panel">
+		<div class="panel-head">
+			<span>Final prompt</span>
+			<button class="btn" id="pt-copy">
+				Copy
+			</button>
+		</div>
+		<pre class="out pt-out" id="pt-out"></pre>
+	</section>
+</ToolShell>
+
+<script>
+	import { countTokens, renderStats, sequence } from '../../scripts/tokenizer';
+	import { byId, copyButton, onPage } from '../../scripts/ui';
+
+	const SAMPLE = 'You are a support agent for {{product}}.\nAnswer in {{language}} and keep it under {{max_words}} words.\n\nCustomer message:\n{{message}}';
+	const VARIABLE = /\{\{\s*([\w.-]+)\s*\}\}/g;
+	const DEFAULTS: Record<string, string> = { product: 'kodilo', language: 'French', max_words: '80', message: 'The export button does nothing.' };
+
+	onPage('pt-tool', () => {
+		const input = byId<HTMLTextAreaElement>('pt-in');
+		const vars = byId('pt-vars');
+		const out = byId('pt-out');
+		const values = new Map<string, string>(Object.entries(DEFAULTS));
+		const next = sequence();
+		let shown = '';
+		if (!input.value) input.value = SAMPLE;
+
+		const output = async () => {
+			const current = next();
+			const names = [...new Set(Array.from(input.value.matchAll(VARIABLE), (m) => m[1]))];
+			const text = input.value.replace(VARIABLE, (whole, name: string) => values.get(name) || whole);
+			out.textContent = text;
+			const tokens = await countTokens(text);
+			if (!current()) return;
+			renderStats(byId('pt-stats'), [
+				['Variables', names.length],
+				['Variables left empty', names.filter((name) => !values.get(name)).length],
+				['Characters', Array.from(text).length],
+				['Tokens', tokens],
+			]);
+		};
+
+		const render = () => {
+			const names = [...new Set(Array.from(input.value.matchAll(VARIABLE), (m) => m[1]))];
+			if (names.join('\n') !== shown) {
+				shown = names.join('\n');
+				vars.replaceChildren(
+					...names.map((name) => {
+						const field = document.createElement('div');
+						field.className = 'field';
+						field.innerHTML = '<label translate="no"></label><input spellcheck="false" />';
+						const label = field.querySelector('label')!;
+						const control = field.querySelector('input')!;
+						control.id = `pt-var-${name.replace(/[^\w-]/g, '-')}`;
+						label.htmlFor = control.id;
+						label.textContent = name;
+						control.value = values.get(name) ?? '';
+						control.addEventListener('input', () => {
+							values.set(name, control.value);
+							output();
+						});
+						return field;
+					}),
+				);
+			}
+			output();
+		};
+
+		input.addEventListener('input', render);
+		copyButton(byId('pt-copy'), () => out.textContent ?? '');
+		render();
+	});
+</script>
+
+<style>
+	.pt-input {
+		min-height: 150px !important;
+	}
+	.pt-out {
+		min-height: auto !important;
+		white-space: pre-wrap !important;
+	}
+	#pt-vars :global(label) {
+		text-transform: none;
+		letter-spacing: 0;
+		font-family: var(--mono);
+	}
+	#pt-vars :global(input) {
+		font-size: 15px;
+	}
+</style>

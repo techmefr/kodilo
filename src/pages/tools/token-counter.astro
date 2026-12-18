@@ -1,0 +1,106 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="token-counter"
+	title="Token Counter"
+	description="Count the tokens of a prompt with the o200k_base encoding of recent OpenAI models and see where each token starts and ends."
+>
+	<section class="panel" id="tok-tool">
+		<div class="panel-head">Text</div>
+		<textarea
+			id="tok-in"
+			class="tok-input"
+			spellcheck="false"
+			aria-label="Text to tokenize"
+		>You are a helpful assistant. Summarise the meeting notes below in three bullet points, then list the open questions.</textarea>
+	</section>
+	<div class="stats" id="tok-stats"></div>
+	<section class="panel">
+		<div class="panel-head">
+			<span>Tokens</span>
+			<label class="check">
+				<input type="checkbox" id="tok-ids" /> Show token ids
+			</label>
+		</div>
+		<div class="tok-pieces" id="tok-pieces" translate="no"></div>
+	</section>
+	<p class="tok-note">
+		The count is exact for OpenAI models that use o200k_base. Claude, Gemini and other models have their own tokenizers and return a different count for the
+		same text, so treat this figure as an estimate for them.
+	</p>
+</ToolShell>
+
+<script>
+	import { encodeText, renderStats, sequence, tokenPieces } from '../../scripts/tokenizer';
+	import { byId, onPage } from '../../scripts/ui';
+
+	const SHOWN = 3000;
+
+	onPage('tok-tool', () => {
+		const input = byId<HTMLTextAreaElement>('tok-in');
+		const ids = byId<HTMLInputElement>('tok-ids');
+		const next = sequence();
+
+		const render = async () => {
+			const current = next();
+			const text = input.value;
+			const tokens = text ? await encodeText(text) : [];
+			const pieces = await tokenPieces(tokens.slice(0, SHOWN));
+			if (!current()) return;
+			const words = text.split(/\s+/).filter(Boolean).length;
+			const characters = Array.from(text).length;
+			renderStats(byId('tok-stats'), [
+				['Tokens', tokens.length],
+				['Characters', characters],
+				['Words', words],
+				['Characters per token', tokens.length ? (characters / tokens.length).toFixed(2) : '0'],
+				['Tokens per word', words ? (tokens.length / words).toFixed(2) : '0'],
+			]);
+			byId('tok-pieces').replaceChildren(
+				...pieces.map((piece, i) => {
+					const span = document.createElement('span');
+					span.className = 'tok-piece';
+					span.textContent = ids.checked ? String(tokens[i]) : piece.replace(/\n/g, '↵\n');
+					return span;
+				}),
+			);
+		};
+
+		input.addEventListener('input', render);
+		ids.addEventListener('change', render);
+		render();
+	});
+</script>
+
+<style>
+	.tok-input {
+		min-height: 160px !important;
+	}
+	.tok-pieces {
+		padding: 12px 14px;
+		font-family: var(--mono);
+		font-size: 13.5px;
+		line-height: 1.9;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		min-height: 48px;
+	}
+	.tok-pieces :global(.tok-piece) {
+		padding: 2px 0;
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--accent-strong) 20%, transparent);
+	}
+	.tok-pieces :global(.tok-piece:nth-child(even)) {
+		background: color-mix(in srgb, var(--accent-strong) 8%, transparent);
+	}
+	.tok-pieces :global(.tok-piece + .tok-piece) {
+		margin-left: 2px;
+	}
+	.tok-note {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+</style>

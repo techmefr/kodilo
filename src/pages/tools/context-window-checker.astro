@@ -1,0 +1,139 @@
+---
+import ToolShell from '../../components/ToolShell.astro';
+---
+
+<ToolShell
+	slug="context-window-checker"
+	title="Context Window Checker"
+	description="Paste a prompt or type a token count and see how much of each model's context window it fills once the reply is reserved."
+>
+	<section class="panel" id="ctx-tool">
+		<div class="panel-head">Prompt</div>
+		<textarea
+			id="ctx-in"
+			class="ctx-input"
+			spellcheck="false"
+			aria-label="Prompt to measure"
+		>Paste the full prompt here: system instructions, documents and the conversation so far.</textarea>
+	</section>
+	<div class="fields">
+		<div class="field">
+			<label for="ctx-extra">Extra input tokens</label>
+			<input id="ctx-extra" inputmode="numeric" value="400000" />
+			<span class="field-note">Added to the prompt above, for files or history you do not want to paste.</span>
+		</div>
+		<div class="field">
+			<label for="ctx-reserve">Tokens reserved for the reply</label>
+			<input id="ctx-reserve" inputmode="numeric" value="16000" />
+		</div>
+	</div>
+	<div class="stats" id="ctx-stats"></div>
+	<section class="panel">
+		<div class="panel-head">Context window per model</div>
+		<ul class="ctx-list" id="ctx-list"></ul>
+	</section>
+	<p class="ctx-note">Token counts use the o200k_base encoding and are an estimate for models from other providers.</p>
+</ToolShell>
+
+<script>
+	import { compact, MODELS, numberOf } from '../../scripts/llm';
+	import { countTokens, renderStats, sequence } from '../../scripts/tokenizer';
+	import { byId, onPage } from '../../scripts/ui';
+
+	onPage('ctx-tool', () => {
+		const input = byId<HTMLTextAreaElement>('ctx-in');
+		const extra = byId<HTMLInputElement>('ctx-extra');
+		const reserve = byId<HTMLInputElement>('ctx-reserve');
+		const next = sequence();
+
+		const render = async () => {
+			const current = next();
+			const prompt = await countTokens(input.value);
+			if (!current()) return;
+			const needed = prompt + numberOf(extra) + numberOf(reserve);
+			const known = MODELS.filter((model) => model.context !== null);
+			renderStats(byId('ctx-stats'), [
+				['Prompt tokens', prompt],
+				['Tokens needed', needed],
+				['Models it fits', known.filter((model) => needed <= model.context!).length],
+				['Models compared', known.length],
+			]);
+			byId('ctx-list').replaceChildren(
+				...known.map((model) => {
+					const ratio = needed / model.context!;
+					const li = document.createElement('li');
+					li.className = ratio > 1 ? 'over' : '';
+					li.innerHTML =
+						'<div class="ctx-row"><b translate="no"></b><span class="ctx-size" translate="no"></span><span class="ctx-state"></span></div><div class="ctx-track"><span></span></div>';
+					li.querySelector('b')!.textContent = model.name;
+					li.querySelector('.ctx-size')!.textContent = `${(ratio * 100).toFixed(ratio < 0.1 ? 1 : 0)}% · ${compact(model.context!)}`;
+					li.querySelector('.ctx-state')!.textContent = ratio > 1 ? 'Too large' : 'Fits';
+					li.querySelector<HTMLElement>('.ctx-track span')!.style.width = `${Math.min(100, ratio * 100)}%`;
+					return li;
+				}),
+			);
+		};
+
+		[input, extra, reserve].forEach((el) => el.addEventListener('input', render));
+		render();
+	});
+</script>
+
+<style>
+	.ctx-input {
+		min-height: 120px !important;
+	}
+	.ctx-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.ctx-list :global(li) {
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--border);
+	}
+	.ctx-list :global(li:last-child) {
+		border-bottom: 0;
+	}
+	.ctx-list :global(.ctx-row) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 12px;
+		font-size: 14px;
+	}
+	.ctx-list :global(.ctx-size) {
+		font-family: var(--mono);
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+	.ctx-list :global(.ctx-state) {
+		margin-left: auto;
+		font-size: 12.5px;
+		font-weight: 700;
+		color: var(--ok);
+	}
+	.ctx-list :global(.over .ctx-state) {
+		color: var(--warn);
+	}
+	.ctx-list :global(.ctx-track) {
+		margin-top: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--surface-2);
+		overflow: hidden;
+	}
+	.ctx-list :global(.ctx-track span) {
+		display: block;
+		height: 100%;
+		background: var(--accent-strong);
+	}
+	.ctx-list :global(.over .ctx-track span) {
+		background: var(--warn);
+	}
+	.ctx-note {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-soft);
+	}
+</style>
