@@ -8,8 +8,8 @@ const OUT_DIRS = { extension: './dist-extension/site', app: './dist-app' };
 const bundledTarget = OUT_DIRS[process.env.KODILO_TARGET ?? ''];
 
 const webConfig = {
-	site: 'https://techmefr.github.io',
-	base: '/kodilo',
+	site: process.env.KODILO_SITE ?? 'https://techmefr.github.io',
+	base: process.env.KODILO_BASE ?? '/kodilo',
 	integrations: [sitemap({ filter: (page) => !page.endsWith('/404/') }), pwa()],
 };
 

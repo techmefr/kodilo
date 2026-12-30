@@ -20,6 +20,8 @@ export default function pwa() {
 			'astro:build:done': ({ dir }) => {
 				const root = fileURLToPath(dir);
 				const swPath = join(root, 'sw.js');
+				const manifestPath = join(root, 'manifest.webmanifest');
+				if (existsSync(manifestPath)) writeFileSync(manifestPath, readFileSync(manifestPath, 'utf8').replaceAll('"/kodilo/', `"${base}`));
 				const files = walk(root)
 					.map((file) => relative(root, file).replaceAll('\\', '/'))
 					.filter((path) => path !== 'sw.js')
